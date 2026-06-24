@@ -1,0 +1,23 @@
+# Python bytecode
+__pycache__/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# PyTorch / training artifacts
+*.pt
+*.pth
+*.ckpt
+checkpoints/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/

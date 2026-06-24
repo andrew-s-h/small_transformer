@@ -1,0 +1,2 @@
+# torch is the only third-party package imported by model.py / train.py.
+torch>=2.6
