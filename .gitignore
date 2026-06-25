@@ -10,6 +10,7 @@ env/
 *.pt
 *.pth
 *.ckpt
+*.png
 checkpoints/
 
 # Jupyter
@@ -21,3 +22,5 @@ checkpoints/
 # Editors
 .vscode/
 .idea/
+
+run.sh

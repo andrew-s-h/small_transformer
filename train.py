@@ -9,7 +9,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import math
-
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 from model import TinyTransformer
 
 alphabet = "abcdefghijklmnopqrstuvwxyz"
@@ -174,6 +176,10 @@ def main():
         dropout=dropout
     ).to(device)
 
+    n_params = sum(p.numel() for p in model.parameters())
+    n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"params: {n_params:,} total | {n_trainable:,} trainable")
+
     # we inherit .to from nn.module
     # walks every registered parameter and buffer
     # recursively across all submodules and move each tensor
@@ -188,7 +194,6 @@ def main():
 
     for step in range(n_steps):
         x, y = get_batch(batch_size, n_content, sep_id, ignore_index, device)
-
         logits = model(x)
         loss = F.cross_entropy(
             logits.reshape(-1, vocab_size),
@@ -221,7 +226,49 @@ def main():
     out = model.sample(prompt, max_new_tokens=n_content, temperature=0.1)
     print("prompt  :", decode(prompt[0].tolist()))
     print("sampled :", decode(out[0].tolist()))
-    
+
+    plot_attention(model, n_content, sep_id, device, layer=-1, head=0)
+    print("saved attention.png")
+
+@torch.no_grad()
+def plot_attention(model, n_content, sep_id, device, layer=-1, head=0):
+    """
+    Save one attention head's (L, L) weight matrix as a heatmap
+
+    Rows are query positions and columns correspond to key positions. 
+    """
+    was_training = model.training
+    model.eval()
+
+    try:
+        content = torch.randint(0, sep_id, (1, n_content), device=device)
+        sep = torch.full((1, 1), sep_id, device=device)
+        seq = torch.cat([content, sep, content], dim=1)
+        print("seq shape:", tuple(seq.shape))
+        x   = seq[:, :-1]
+        model(x)
+        # [0, head] grabs the first batch and the specified attention head
+        # cpu returns a copy of this object in CPU memory
+        attn = model.layers[layer].attn._last_attn[0, head].cpu()
+        print("attn shape:", tuple(attn.shape))   
+
+        labels = list(decode(x[0].tolist()))
+        plt.figure(figsize=(7, 6))
+        plt.imshow(attn, cmap="viridis")
+        plt.colorbar(label="attention weight ")
+        plt.xticks(range(len(labels)), labels, fontsize=6)
+        plt.yticks(range(len(labels)), labels, fontsize=6)
+        plt.xlabel("key (attended to)")
+        plt.ylabel("query (attending)")
+        plt.title(f"layer {layer}, head {head}")
+        plt.tight_layout()
+        plt.savefig("attention.png", dpi=150)
+        plt.close()
+    finally: 
+        if was_training:
+            model.train()
+
+
 
 
 if __name__ == "__main__":

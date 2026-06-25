@@ -486,58 +486,63 @@ class TinyTransformer(nn.Module):
         
         #
         was_training = self.training
+        
         self.eval()
 
-        # (B, L_prompt)
-        generated = prompt.clone()
+        try:
 
-        for _ in range(max_new_tokens):
-            current_len = generated.size(1)
-            # clip prompt only if needed
-            if current_len > self.max_seq_len: 
-                window = generated [:, current_len - self.max_seq_len:]
-            else:
-                window = generated
+            # (B, L_prompt)
+            generated = prompt.clone()
 
-            # self(window) dispatches through nn.Module.__call__
-            # maps directly to TinyTransformer.forward(tokens=window,
-            # padding_mask=None)
-            logits = self(window)
-            
-            #take from last token
-            last_logits = logits[:, -1, :]  / temperature # becomes (B, vocab_size)
+            for _ in range(max_new_tokens):
+                current_len = generated.size(1)
+                # clip prompt only if needed
+                if current_len > self.max_seq_len: 
+                    window = generated [:, current_len - self.max_seq_len:]
+                else:
+                    window = generated
 
-            if top_k is not None:
+                # self(window) dispatches through nn.Module.__call__
+                # maps directly to TinyTransformer.forward(tokens=window,
+                # padding_mask=None)
+                logits = self(window)
                 
+                #take from last token
+                last_logits = logits[:, -1, :]  / temperature # becomes (B, vocab_size)
 
-                topk_values, topk_indices = last_logits.topk(top_k, dim=-1)
+                if top_k is not None:
+                    
 
-                # create a tensor with size of last_logits, & value of -inf
-                # pass last_logits directly 
-                # (B, vocab_size)
-                filtered = torch.full_like(last_logits, float("-inf"))
-                # scatter across batch
-                # scatter writes values from src tensor into self at indicies 
-                # specified in Tensor index. 
-                filtered.scatter_(dim=-1, index = topk_indices, src=topk_values)
+                    topk_values, topk_indices = last_logits.topk(top_k, dim=-1)
 
-                last_logits = filtered
-                # we've created a Tensor of shape(B, vocab_size) with top k values
-                # and -inf for all other values
+                    # create a tensor with size of last_logits, & value of -inf
+                    # pass last_logits directly 
+                    # (B, vocab_size)
+                    filtered = torch.full_like(last_logits, float("-inf"))
+                    # scatter across batch
+                    # scatter writes values from src tensor into self at indicies 
+                    # specified in Tensor index. 
+                    filtered.scatter_(dim=-1, index = topk_indices, src=topk_values)
 
-            # compute softmax along rows of length vocab_size
-            probs = F.softmax(last_logits, dim=-1)
-            # randomly picks a position from each row in the batch
-            # according to probability weights, prob.
-            # next_tok shape becomes (B, 1) 
-            next_tok = torch.multinomial(probs, num_samples=1)
-        
-            generated = torch.cat([generated, next_tok], dim=1)
+                    last_logits = filtered
+                    # we've created a Tensor of shape(B, vocab_size) with top k values
+                    # and -inf for all other values
 
-        if was_training:
-            self.train()
+                # compute softmax along rows of length vocab_size
+                probs = F.softmax(last_logits, dim=-1)
+                # randomly picks a position from each row in the batch
+                # according to probability weights, prob.
+                # next_tok shape becomes (B, 1) 
+                next_tok = torch.multinomial(probs, num_samples=1)
+            
+                generated = torch.cat([generated, next_tok], dim=1)
 
-        return generated
+            return generated
+
+        #
+        finally:
+            if was_training:
+                self.train()
 
 
             
