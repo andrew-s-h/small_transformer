@@ -239,3 +239,7 @@ transformer/
 - Hyperparameters are constants in `train.py`, not CLI flags.
 - `sample()` has no KV-cache, so generation costs O(L²) per token. This is fine at
   this scale.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
